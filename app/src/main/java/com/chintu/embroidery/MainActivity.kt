@@ -31,6 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chintu.embroidery.data.model.DesignRecord
 import com.chintu.embroidery.data.model.DesignUtils
@@ -71,6 +74,27 @@ private fun EmbroideryStudioRoot(vm: StudioViewModel = viewModel()) {
         }.onFailure { err ->
             vm.showError("No compatible app found to open share sheet: ${err.message}")
         }
+    }
+
+    LaunchedEffect(state.pendingUpdateSettingsIntent) {
+        val settingsIntent = state.pendingUpdateSettingsIntent ?: return@LaunchedEffect
+        vm.consumeUpdateSettingsIntent()
+        runCatching {
+            context.startActivity(settingsIntent)
+        }.onFailure { err ->
+            vm.showError("Could not open install settings: ${err.message}")
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                vm.onAppResumed()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
@@ -225,6 +249,7 @@ private fun EmbroideryStudioRoot(vm: StudioViewModel = viewModel()) {
                     AppScreen.SETTINGS -> SettingsScreen(
                         hasPermission = state.hasPermission,
                         statusBanner = state.statusBanner,
+                        updateState = state.updateState,
                         onClose = {
                             vm.clearBanner()
                             vm.navigateTo(if (state.hasPermission) AppScreen.BROWSE else AppScreen.SETUP)
@@ -240,7 +265,8 @@ private fun EmbroideryStudioRoot(vm: StudioViewModel = viewModel()) {
                         },
                         onImportZip = {
                             openZipLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
-                        }
+                        },
+                        onCheckAndUpdate = vm::onUpdateClicked
                     )
                 }
             }

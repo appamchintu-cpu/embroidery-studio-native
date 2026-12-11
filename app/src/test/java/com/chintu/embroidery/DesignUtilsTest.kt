@@ -3,9 +3,13 @@ package com.chintu.embroidery
 import com.chintu.embroidery.data.model.DesignRecord
 import com.chintu.embroidery.data.model.DesignUtils
 import com.chintu.embroidery.data.model.SortOrder
+import com.chintu.embroidery.data.update.GitHubAsset
+import com.chintu.embroidery.data.update.VersionUtils
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DesignUtilsTest {
@@ -49,5 +53,23 @@ class DesignUtilsTest {
         )
         val decoded = json.decodeFromString<DesignRecord>(json.encodeToString(original))
         assertEquals(original, decoded)
+    }
+
+    @Test
+    fun versionUtils_comparesSemverAndStripsDevSuffix() {
+        assertTrue(VersionUtils.isNewerVersion("v2.1.0", "2.0.0-dev"))
+        assertTrue(VersionUtils.isNewerVersion("2.1.1", "2.1.0"))
+        assertFalse(VersionUtils.isNewerVersion("v2.1.0", "2.1.0"))
+        assertFalse(VersionUtils.isNewerVersion("v2.0.0", "2.1.0"))
+    }
+
+    @Test
+    fun versionUtils_prefersSignedReleaseApkOverDebugOrUnsigned() {
+        val assets = listOf(
+            GitHubAsset("embroidery-studio-native-v2.1.0-debug.apk", "https://example.com/debug.apk", 10),
+            GitHubAsset("app-release-unsigned.apk", "https://example.com/unsigned.apk", 10),
+            GitHubAsset("embroidery-studio-v2.1.0.apk", "https://example.com/release.apk", 10)
+        )
+        assertEquals("embroidery-studio-v2.1.0.apk", VersionUtils.selectApkAsset(assets)?.name)
     }
 }

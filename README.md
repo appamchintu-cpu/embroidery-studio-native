@@ -8,8 +8,8 @@ Built in Kotlin and Jetpack Compose with zero cloud backend and no `INTERNET` pe
 
 Grab the prebuilt APK directly from this repository or the Releases page:
 
-- Repo APK: [`apk/embroidery-studio-native-v2.0.0-debug.apk`](apk/embroidery-studio-native-v2.0.0-debug.apk)
-- GitHub Releases: [v2.0.0](https://github.com/appamchintu-cpu/embroidery-studio-native/releases/tag/v2.0.0)
+- Repo APK: [`apk/embroidery-studio-native-v2.1.0.apk`](apk/embroidery-studio-native-v2.1.0.apk)
+- GitHub Releases: [v2.1.0](https://github.com/appamchintu-cpu/embroidery-studio-native/releases/tag/v2.1.0)
 
 Install on Android 7.0+ (API 24+): download the APK onto your phone and open it (allow "Install unknown apps" if prompted). On first launch, choose or create a folder on your device storage — permissions persist across restarts and reboots.
 
@@ -21,6 +21,7 @@ Install on Android 7.0+ (API 24+): download the APK onto your phone and open it 
 - **Swipe gallery & zoom**: Swipe left/right between designs in detail view. Tap any photo (starting from the Reference image) to open the full-screen viewer and swipe through Completed works with pinch-to-zoom (`1x`-`4x`), pan, and double-tap zoom.
 - **Multi-select & sharing**: Long-press design cards to select multiple designs, or share from a design's detail view to Instagram, WhatsApp, or the system share sheet (with caption auto-copied to clipboard).
 - **ZIP backup & restore**: Export single designs or the entire catalog as uncompressed ZIP backups and import them back with overwrite or skip-existing options.
+- **In-app self-update**: One-tap **Update** button in Settings checks GitHub Releases, downloads the signed APK with progress, installs via Android `PackageInstaller`, and reopens automatically.
 
 ## Folder Structure on Phone
 

@@ -1,3 +1,5 @@
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 -keep class com.chintu.embroidery.data.model.** { *; }
 -keepclassmembers class com.chintu.embroidery.data.model.** { *; }
+-keep class com.chintu.embroidery.data.update.** { *; }
+-keepclassmembers class com.chintu.embroidery.data.update.** { *; }

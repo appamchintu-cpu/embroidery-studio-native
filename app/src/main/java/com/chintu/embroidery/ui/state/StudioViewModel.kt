@@ -11,6 +11,8 @@ import com.chintu.embroidery.data.model.DesignUtils
 import com.chintu.embroidery.data.model.PhotoItem
 import com.chintu.embroidery.data.model.SortOrder
 import com.chintu.embroidery.data.share.PreparedShare
+import com.chintu.embroidery.data.update.UpdateCheckResult
+import com.chintu.embroidery.data.update.UpdateInstallEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +20,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 enum class AppScreen {
     SETUP,
@@ -25,6 +31,16 @@ enum class AppScreen {
     UPLOAD,
     DETAIL,
     SETTINGS
+}
+
+sealed interface UpdateUiState {
+    data object Idle : UpdateUiState
+    data object Checking : UpdateUiState
+    data class UpToDate(val version: String) : UpdateUiState
+    data class Downloading(val targetVersion: String, val progressPercent: Int?) : UpdateUiState
+    data class WaitingUnknownSources(val targetVersion: String) : UpdateUiState
+    data class Installing(val targetVersion: String) : UpdateUiState
+    data class Error(val message: String) : UpdateUiState
 }
 
 data class StudioUiState(
@@ -45,7 +61,9 @@ data class StudioUiState(
     val isBusy: Boolean = false,
     val statusBanner: String? = null,
     val errorDialog: String? = null,
-    val pendingShareIntent: Intent? = null
+    val pendingShareIntent: Intent? = null,
+    val updateState: UpdateUiState = UpdateUiState.Idle,
+    val pendingUpdateSettingsIntent: Intent? = null
 )
 
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
@@ -54,13 +72,31 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val storage = app.safStorage
     private val zipManager = app.zipManager
     private val shareManager = app.shareManager
+    private val appUpdater = app.appUpdater
 
     private val _uiState = MutableStateFlow(StudioUiState())
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
 
     private val detailPhotoCache = mutableMapOf<String, Pair<String, Pair<List<PhotoItem>, List<PhotoItem>>>>()
+    private var pendingDownloadedApk: File? = null
+    private var pendingTargetVersion: String = ""
 
     init {
+        viewModelScope.launch {
+            com.chintu.embroidery.data.update.AppUpdater.installEvents.collect { event ->
+                when (event) {
+                    UpdateInstallEvent.PendingUserAction -> Unit
+                    UpdateInstallEvent.Success -> {
+                        pendingDownloadedApk = null
+                        _uiState.update { it.copy(updateState = UpdateUiState.Idle) }
+                    }
+                    is UpdateInstallEvent.Failure -> {
+                        pendingDownloadedApk = null
+                        _uiState.update { it.copy(updateState = UpdateUiState.Error(event.message)) }
+                    }
+                }
+            }
+        }
         val isDark = cache.getThemeMode() == "dark"
         val savedUri = cache.getRootTreeUri()
         val hasEntry = storage.hasPersistedPermissionEntry(savedUri)
@@ -507,5 +543,96 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearBanner() {
         _uiState.update { it.copy(statusBanner = null) }
+    }
+
+    fun onUpdateClicked() {
+        val current = _uiState.value.updateState
+        if (current is UpdateUiState.Checking || current is UpdateUiState.Downloading) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(updateState = UpdateUiState.Checking) }
+            runCatching {
+                val result = withContext(Dispatchers.IO) { appUpdater.checkLatestRelease() }
+                when (result) {
+                    is UpdateCheckResult.UpToDate -> {
+                        _uiState.update {
+                            it.copy(updateState = UpdateUiState.UpToDate(result.currentVersion))
+                        }
+                    }
+
+                    is UpdateCheckResult.Available -> {
+                        val info = result.info
+                        _uiState.update {
+                            it.copy(updateState = UpdateUiState.Downloading(info.version, 0))
+                        }
+                        val apkFile = withContext(Dispatchers.IO) {
+                            appUpdater.downloadApk(info) { pct ->
+                                _uiState.update {
+                                    it.copy(updateState = UpdateUiState.Downloading(info.version, pct))
+                                }
+                            }
+                        }
+                        if (appUpdater.canRequestPackageInstalls()) {
+                            commitApkInstall(apkFile, info.version)
+                        } else {
+                            pendingDownloadedApk = apkFile
+                            pendingTargetVersion = info.version
+                            _uiState.update {
+                                it.copy(
+                                    updateState = UpdateUiState.WaitingUnknownSources(info.version),
+                                    pendingUpdateSettingsIntent = appUpdater.buildUnknownSourcesIntent()
+                                )
+                            }
+                        }
+                    }
+                }
+            }.onFailure { err ->
+                val msg = when (err) {
+                    is UnknownHostException, is ConnectException, is SocketTimeoutException ->
+                        "No internet connection. Connect to Wi-Fi or mobile data and try again."
+                    else -> err.message ?: "Update failed."
+                }
+                _uiState.update { it.copy(updateState = UpdateUiState.Error(msg)) }
+            }
+        }
+    }
+
+    fun onAppResumed() {
+        val current = _uiState.value.updateState
+        if (current is UpdateUiState.WaitingUnknownSources) {
+            val apk = pendingDownloadedApk
+            if (appUpdater.canRequestPackageInstalls() && apk != null && apk.exists()) {
+                viewModelScope.launch {
+                    runCatching {
+                        commitApkInstall(apk, pendingTargetVersion)
+                    }.onFailure { err ->
+                        _uiState.update {
+                            it.copy(updateState = UpdateUiState.Error(err.message ?: "Install failed."))
+                        }
+                    }
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        updateState = UpdateUiState.Error(
+                            "Allow 'Install unknown apps' for Embroidery Studio, then tap Update again."
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun consumeUpdateSettingsIntent() {
+        _uiState.update { it.copy(pendingUpdateSettingsIntent = null) }
+    }
+
+    private suspend fun commitApkInstall(apkFile: File, targetVersion: String) {
+        pendingTargetVersion = targetVersion
+        _uiState.update { it.copy(updateState = UpdateUiState.Installing(targetVersion)) }
+        withContext(Dispatchers.IO) {
+            appUpdater.installApkWithPackageInstaller(apkFile)
+        }
+        pendingDownloadedApk = null
     }
 }
