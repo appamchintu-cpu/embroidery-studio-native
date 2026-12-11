@@ -600,6 +600,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onAppResumed() {
         val current = _uiState.value.updateState
+        if (current is UpdateUiState.Installing) {
+            // The standard Android installer gives no completion callback to the
+            // launching app. A successful replacement creates a fresh activity;
+            // returning here means the user cancelled or backed out.
+            _uiState.update { it.copy(updateState = UpdateUiState.Idle) }
+            return
+        }
         if (current is UpdateUiState.WaitingUnknownSources) {
             val apk = pendingDownloadedApk
             if (appUpdater.canRequestPackageInstalls() && apk != null && apk.exists()) {

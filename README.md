@@ -8,8 +8,8 @@ Built in Kotlin and Jetpack Compose with zero cloud backend and no `INTERNET` pe
 
 Grab the prebuilt APK directly from this repository or the Releases page:
 
-- Repo APK: [`apk/embroidery-studio-native-v2.2.0.apk`](apk/embroidery-studio-native-v2.2.0.apk)
-- GitHub Releases: [v2.2.0](https://github.com/appamchintu-cpu/embroidery-studio-native/releases/tag/v2.2.0)
+- Repo APK: [`apk/embroidery-studio-native-v2.2.1.apk`](apk/embroidery-studio-native-v2.2.1.apk)
+- GitHub Releases: [v2.2.1](https://github.com/appamchintu-cpu/embroidery-studio-native/releases/tag/v2.2.1)
 
 Install on Android 7.0+ (API 24+): download the APK onto your phone and open it (allow "Install unknown apps" if prompted). On first launch, choose or create a folder on your device storage — permissions persist across restarts and reboots.
 
