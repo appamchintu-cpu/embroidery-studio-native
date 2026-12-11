@@ -43,7 +43,6 @@ import com.chintu.embroidery.ui.screens.BrowseScreen
 import com.chintu.embroidery.ui.screens.DetailScreen
 import com.chintu.embroidery.ui.screens.SettingsScreen
 import com.chintu.embroidery.ui.screens.SetupScreen
-import com.chintu.embroidery.ui.screens.SocialScreen
 import com.chintu.embroidery.ui.screens.UploadEditScreen
 import com.chintu.embroidery.ui.state.AppScreen
 import com.chintu.embroidery.ui.state.StudioViewModel
@@ -145,7 +144,6 @@ private fun EmbroideryStudioRoot(vm: StudioViewModel = viewModel()) {
             state.selectedCodes.isNotEmpty() -> vm.clearSelection()
             state.screen == AppScreen.DETAIL ||
                 state.screen == AppScreen.UPLOAD ||
-                state.screen == AppScreen.SOCIAL ||
                 state.screen == AppScreen.SETTINGS -> {
                 vm.navigateTo(if (state.hasPermission) AppScreen.BROWSE else AppScreen.SETUP)
             }
@@ -184,8 +182,7 @@ private fun EmbroideryStudioRoot(vm: StudioViewModel = viewModel()) {
                     StudioBottomNavBar(
                         currentScreen = state.screen,
                         onSelectBrowse = { vm.navigateTo(AppScreen.BROWSE) },
-                        onSelectUpload = { vm.openUploadForm(null) },
-                        onSelectSocial = { vm.navigateTo(AppScreen.SOCIAL) }
+                        onSelectUpload = { vm.openUploadForm(null) }
                     )
                 }
             }
@@ -232,8 +229,6 @@ private fun EmbroideryStudioRoot(vm: StudioViewModel = viewModel()) {
                         onCancel = { vm.navigateTo(AppScreen.BROWSE) },
                         onSave = vm::saveDesign
                     )
-
-                    AppScreen.SOCIAL -> SocialScreen()
 
                     AppScreen.DETAIL -> DetailScreen(
                         designs = filteredSorted.ifEmpty { state.designs },
