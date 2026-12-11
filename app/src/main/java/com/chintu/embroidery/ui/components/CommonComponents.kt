@@ -229,7 +229,8 @@ fun AppHeader(
 fun StudioBottomNavBar(
     currentScreen: AppScreen,
     onSelectBrowse: () -> Unit,
-    onSelectUpload: () -> Unit
+    onSelectUpload: () -> Unit,
+    onSelectSocial: () -> Unit
 ) {
     val p = LocalStudioPalette.current
     Column {
@@ -262,6 +263,19 @@ fun StudioBottomNavBar(
                 onClick = onSelectUpload,
                 icon = { Icon(Icons.Default.Add, contentDescription = "Upload") },
                 label = { Text("Upload", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = p.primary,
+                    selectedTextColor = p.primary,
+                    unselectedIconColor = p.muted,
+                    unselectedTextColor = p.muted,
+                    indicatorColor = p.primarySoft
+                )
+            )
+            NavigationBarItem(
+                selected = currentScreen == AppScreen.SOCIAL,
+                onClick = onSelectSocial,
+                icon = { Icon(Icons.Default.GridView, contentDescription = "Social Section") },
+                label = { Text("Social Section", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = p.primary,
                     selectedTextColor = p.primary,

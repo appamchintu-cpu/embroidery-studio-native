@@ -59,8 +59,9 @@ Legend: `[ ]` Todo | `[~]` In Progress | `[x]` Done | `[!]` Blocked
 - [ ] **Gate 7**: Export catalog ZIP, delete a design, re-import ZIP on `SM_G570F`, verify 100% byte-for-byte photo restoration
 
 ## Phase 8 — Release Signing & Final QA
-- [x] Build signed release APK (`./gradlew assembleRelease` with `release.jks` -> `1.5 MB` signed APK at `apk/embroidery-studio-native-v2.1.0.apk`)
+- [x] Build signed release APK (`./gradlew assembleRelease` with `release.jks` -> signed APK at `apk/embroidery-studio-native-v2.2.0.apk`)
 - [x] Implement single-button in-app self-update via GitHub Releases + Android `PackageInstaller` + `ACTION_MY_PACKAGE_REPLACED` auto-relaunch (`AppUpdater.kt`, `UpdateReceivers.kt`, `SettingsScreen.kt`)
+- [x] Add blank `Social Section` navigation destination for update-flow testing
 - [ ] Full end-to-end manual QA pass on `SM_G570F` (airplane mode enabled)
 - [ ] Deliver final signed release APK and update `tracker.md`
 

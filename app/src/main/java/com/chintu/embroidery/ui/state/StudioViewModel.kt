@@ -29,6 +29,7 @@ enum class AppScreen {
     SETUP,
     BROWSE,
     UPLOAD,
+    SOCIAL,
     DETAIL,
     SETTINGS
 }
