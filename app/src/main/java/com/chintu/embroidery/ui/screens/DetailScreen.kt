@@ -1,6 +1,7 @@
 package com.chintu.embroidery.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,11 +17,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -59,6 +61,7 @@ import com.chintu.embroidery.ui.components.ViewerPhoto
 import com.chintu.embroidery.ui.theme.LocalStudioPalette
 import kotlinx.coroutines.flow.distinctUntilChanged
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DetailScreen(
     designs: List<DesignRecord>,
@@ -73,6 +76,9 @@ fun DetailScreen(
     onDelete: (DesignRecord) -> Unit
 ) {
     val p = LocalStudioPalette.current
+    val initialIndex = remember(designs, currentCode) {
+        designs.indexOfFirst { it.code == currentCode }.coerceAtLeast(0)
+    }
 
     if (designs.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -81,29 +87,20 @@ fun DetailScreen(
         return
     }
 
-    // Keep the opened design as the feed start while scrolling updates the active toolbar design.
-    val startCode = remember { currentCode }
-    val feed = remember(designs, startCode) {
-        val start = designs.indexOfFirst { it.code == startCode }.coerceAtLeast(0)
-        designs.drop(start)
+    val pagerState = rememberPagerState(initialPage = initialIndex, pageCount = { designs.size })
+
+    LaunchedEffect(pagerState, designs) {
+        snapshotFlow { pagerState.currentPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                designs.getOrNull(page)?.let { onPageCodeChanged(it.code) }
+            }
     }
-    val listState = rememberLazyListState()
-    var visibleCode by remember(startCode) { mutableStateOf(startCode) }
+
+    val activeRecord = designs.getOrNull(pagerState.currentPage) ?: designs[0]
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var viewerPhotos by remember { mutableStateOf<List<ViewerPhoto>>(emptyList()) }
     var viewerInitialIndex by remember { mutableIntStateOf(0) }
-    val activeRecord = designs.firstOrNull { it.code == visibleCode } ?: feed.first()
-
-    LaunchedEffect(listState, feed) {
-        snapshotFlow { listState.firstVisibleItemIndex }
-            .distinctUntilChanged()
-            .collect { index ->
-                feed.getOrNull(index)?.let {
-                    visibleCode = it.code
-                    onPageCodeChanged(it.code)
-                }
-            }
-    }
 
     Column(
         modifier = Modifier
@@ -140,21 +137,19 @@ fun DetailScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            items(feed, key = { it.code }) { record ->
-                DetailPageContent(
-                    record = record,
-                    loadPhotosForDetail = loadPhotosForDetail,
-                    onOpenPhotoGallery = { allPhotos, clickedIndex ->
-                        viewerPhotos = allPhotos
-                        viewerInitialIndex = clickedIndex
-                    }
-                )
-            }
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize()
+        ) { page ->
+            val record = designs[page]
+            DetailPageContent(
+                record = record,
+                loadPhotosForDetail = loadPhotosForDetail,
+                onOpenPhotoGallery = { allPhotos, clickedIndex ->
+                    viewerPhotos = allPhotos
+                    viewerInitialIndex = clickedIndex
+                }
+            )
         }
     }
 
@@ -238,7 +233,9 @@ private fun DetailPageContent(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Surface(
